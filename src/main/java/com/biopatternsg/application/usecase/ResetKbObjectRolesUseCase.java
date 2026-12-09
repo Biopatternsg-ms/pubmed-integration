@@ -35,6 +35,6 @@ public class ResetKbObjectRolesUseCase implements ResetKbObjectRoles {
         if (pipelineId == null || pipelineId.isBlank()) {
             return;
         }
-        kbObjectRepository.resetRoles(pipelineId);
+        kbObjectRepository.resetConfirmedRoles(pipelineId);
     }
 }

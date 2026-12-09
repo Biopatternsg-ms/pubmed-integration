@@ -39,6 +39,6 @@ public class UpdateKbObjectRolesUseCase implements UpdateKbObjectRoles {
         if (pipelineId == null || pipelineId.isBlank() || rolesMap == null || rolesMap.isEmpty()) {
             return;
         }
-        kbObjectRepository.updateRoles(pipelineId, rolesMap);
+        kbObjectRepository.updateConfirmedRoles(pipelineId, rolesMap);
     }
 }

@@ -1,0 +1,221 @@
+openapi: 3.0.3
+info:
+  title: pubmed-integration Knowledge Base Config & Role Curation API
+  version: 1.0.0
+  description: Endpoints for Knowledge Base configuration, MeSH role discovery, and biological object role curation (ADR-001).
+paths:
+  /pubmed/kb-config:
+    post:
+      summary: Save or update Knowledge Base configuration (upsert)
+      parameters:
+        - name: x-user-id
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pipelineId, restrictionLevel]
+              properties:
+                pipelineId:
+                  type: string
+                restrictionLevel:
+                  type: string
+                  enum: [RESTRICTED, VERY_RESTRICTED]
+      responses:
+        '201':
+          description: Configuration created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KbConfigResponse'
+        '200':
+          description: Configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KbConfigResponse'
+        '400':
+          description: Invalid payload or unsupported restrictionLevel
+
+  /pubmed/kb-config/{pipelineId}:
+    get:
+      summary: Get Knowledge Base configuration by pipelineId
+      parameters:
+        - name: pipelineId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Configuration found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KbConfigResponse'
+        '404':
+          description: Configuration not found for pipelineId
+
+  /pubmed/find-roles:
+    post:
+      summary: Trigger asynchronous MeSH role discovery for a pipeline
+      parameters:
+        - name: x-user-id
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pipelineId]
+              properties:
+                pipelineId:
+                  type: string
+                alignedObjects:
+                  type: array
+                  nullable: true
+                  items:
+                    type: string
+      responses:
+        '202':
+          description: Role discovery process initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncPipelineResponse'
+        '400':
+          description: Invalid request
+
+  /pubmed/biological-objects/{pipelineId}:
+    get:
+      summary: Get biological objects with meshRoles and confirmedRoles
+      parameters:
+        - name: pipelineId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of biological objects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BiologicalObjectResponse'
+        '404':
+          description: KB configuration or biological objects not found for pipelineId
+    put:
+      summary: Update confirmed biological object roles asynchronously
+      parameters:
+        - name: pipelineId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-user-id
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roles]
+              properties:
+                roles:
+                  type: object
+                  additionalProperties:
+                    type: array
+                    items:
+                      type: string
+      responses:
+        '202':
+          description: Update biological objects roles process initiated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncPipelineResponse'
+        '400':
+          description: Invalid request
+
+  /pubmed/biological-objects/{pipelineId}/reset:
+    post:
+      summary: Reset confirmedRoles to default (meshRoles + biotypes) without calling ontologies
+      parameters:
+        - name: pipelineId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: x-user-id
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Biological object roles reset successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncPipelineResponse'
+        '404':
+          description: KB configuration or biological objects not found for pipelineId
+
+components:
+  schemas:
+    KbConfigResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        pipelineId:
+          type: string
+        restrictionLevel:
+          type: string
+          enum: [RESTRICTED, VERY_RESTRICTED]
+        updatedAt:
+          type: string
+          format: date-time
+    BiologicalObjectResponse:
+      type: object
+      properties:
+        name:
+          type: string
+        synonyms:
+          type: array
+          items:
+            type: string
+        biotypes:
+          type: array
+          items:
+            type: string
+        meshRoles:
+          type: array
+          items:
+            type: string
+        confirmedRoles:
+          type: array
+          items:
+            type: string
+    AsyncPipelineResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        pipelineId:
+          type: string

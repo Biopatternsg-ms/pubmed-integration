@@ -51,27 +51,27 @@ class UpdateKbObjectRolesUseCaseTest {
 
         useCase.execute(pipelineId, rolesMap);
 
-        verify(kbObjectRepository).updateRoles(pipelineId, rolesMap);
+        verify(kbObjectRepository).updateConfirmedRoles(pipelineId, rolesMap);
     }
 
     @Test
     void execute_doesNothingWhenPipelineIdIsNull() {
         useCase.execute(null, Map.of("TP53", List.of("PROTEIN")));
 
-        verify(kbObjectRepository, never()).updateRoles(null, Map.of("TP53", List.of("PROTEIN")));
+        verify(kbObjectRepository, never()).updateConfirmedRoles(null, Map.of("TP53", List.of("PROTEIN")));
     }
 
     @Test
     void execute_doesNothingWhenRolesMapIsNull() {
         useCase.execute("pipe-123", null);
 
-        verify(kbObjectRepository, never()).updateRoles("pipe-123", null);
+        verify(kbObjectRepository, never()).updateConfirmedRoles("pipe-123", null);
     }
 
     @Test
     void execute_doesNothingWhenRolesMapIsEmpty() {
         useCase.execute("pipe-123", Collections.emptyMap());
 
-        verify(kbObjectRepository, never()).updateRoles("pipe-123", Collections.emptyMap());
+        verify(kbObjectRepository, never()).updateConfirmedRoles("pipe-123", Collections.emptyMap());
     }
 }

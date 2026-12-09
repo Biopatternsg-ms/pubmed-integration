@@ -44,20 +44,20 @@ class ResetKbObjectRolesUseCaseTest {
 
         useCase.execute(pipelineId);
 
-        verify(kbObjectRepository).resetRoles(pipelineId);
+        verify(kbObjectRepository).resetConfirmedRoles(pipelineId);
     }
 
     @Test
     void execute_doesNothingWhenPipelineIdIsNull() {
         useCase.execute(null);
 
-        verify(kbObjectRepository, never()).resetRoles(anyString());
+        verify(kbObjectRepository, never()).resetConfirmedRoles(anyString());
     }
 
     @Test
     void execute_doesNothingWhenPipelineIdIsBlank() {
         useCase.execute("   ");
 
-        verify(kbObjectRepository, never()).resetRoles(anyString());
+        verify(kbObjectRepository, never()).resetConfirmedRoles(anyString());
     }
 }

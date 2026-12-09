@@ -73,11 +73,15 @@ class StaticMappersTest {
         KbObjectCollection col = new KbObjectCollection();
         col.setName("TP53");
         col.setSynonyms(List.of("p53"));
+        col.setMeshRoles(List.of("ENZYME"));
+        col.setConfirmedRoles(List.of("PROTEIN", "ENZYME"));
 
         List<KbObject> objects = KbObjectMapper.collectionToModelList(List.of(col));
         assertThat(objects).hasSize(1);
         assertThat(objects.get(0).name()).isEqualTo("TP53");
         assertThat(objects.get(0).biotypes()).isEmpty();
+        assertThat(objects.get(0).meshRoles()).containsExactly("ENZYME");
+        assertThat(objects.get(0).confirmedRoles()).containsExactly("PROTEIN", "ENZYME");
     }
 
     @Test

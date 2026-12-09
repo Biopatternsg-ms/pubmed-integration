@@ -49,7 +49,9 @@ public interface KbObjectRepository {
 
     Optional<KbObject> findByPipelineIdAndName(String pipelineId, String name);
 
-    void updateRoles(String pipelineId, Map<String, List<String>> roles);
+    void saveDiscoveredRoles(String pipelineId, Map<String, List<String>> meshRolesMap);
 
-    void resetRoles(String pipelineId);
+    void updateConfirmedRoles(String pipelineId, Map<String, List<String>> roles);
+
+    void resetConfirmedRoles(String pipelineId);
 }

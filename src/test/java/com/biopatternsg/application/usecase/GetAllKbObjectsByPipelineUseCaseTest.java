@@ -46,8 +46,8 @@ class GetAllKbObjectsByPipelineUseCaseTest {
     @Test
     void execute_returnsObjectsWhenFound() {
         String pipelineId = "pipe-123";
-        KbObject obj1 = new KbObject("TP53", List.of("P53"), List.of("gene"), List.of("PROTEIN"));
-        KbObject obj2 = new KbObject("BRCA1", List.of("BRCAI"), List.of("gene"), List.of("PROTEIN", "ENZYME"));
+        KbObject obj1 = new KbObject("TP53", List.of("P53"), List.of("gene"), List.of("PROTEIN"), List.of("PROTEIN"));
+        KbObject obj2 = new KbObject("BRCA1", List.of("BRCAI"), List.of("gene"), List.of("PROTEIN", "ENZYME"), List.of("PROTEIN", "ENZYME"));
 
         when(kbObjectRepository.findAllByPipelineId(pipelineId)).thenReturn(List.of(obj1, obj2));
 
@@ -55,7 +55,8 @@ class GetAllKbObjectsByPipelineUseCaseTest {
 
         assertEquals(2, result.size());
         assertEquals("TP53", result.get(0).name());
-        assertEquals(List.of("PROTEIN"), result.get(0).roles());
+        assertEquals(List.of("PROTEIN"), result.get(0).meshRoles());
+        assertEquals(List.of("PROTEIN"), result.get(0).confirmedRoles());
         assertEquals("BRCA1", result.get(1).name());
         verify(kbObjectRepository).findAllByPipelineId(pipelineId);
     }
