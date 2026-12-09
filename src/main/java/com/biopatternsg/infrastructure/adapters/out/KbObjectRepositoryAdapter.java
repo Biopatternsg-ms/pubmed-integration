@@ -142,6 +142,8 @@ public class KbObjectRepositoryAdapter implements KbObjectRepository, PanacheMon
 
             List<Bson> updates = new ArrayList<>();
             updates.add(Updates.addEachToSet("synonyms", processedSynonyms));
+            updates.add(Updates.setOnInsert("meshRoles", Collections.emptyList()));
+            updates.add(Updates.setOnInsert("confirmedRoles", Collections.emptyList()));
 
             if (!uniqueBiotypes.isEmpty()) {
                 updates.add(Updates.addEachToSet("biotypes", new ArrayList<>(uniqueBiotypes)));
@@ -248,7 +250,55 @@ public class KbObjectRepositoryAdapter implements KbObjectRepository, PanacheMon
     }
 
     @Override
-    public void updateRoles(String pipelineId, Map<String, List<String>> roles) {
+    public void saveDiscoveredRoles(String pipelineId, Map<String, List<String>> meshRolesMap) {
+        if (pipelineId == null || pipelineId.isBlank() || meshRolesMap == null || meshRolesMap.isEmpty()) {
+            return;
+        }
+        try {
+            Map<String, List<String>> biotypesByName = find("pipelineId", pipelineId).stream()
+                    .filter(col -> col.getName() != null)
+                    .collect(Collectors.toMap(
+                            col -> col.getName().toUpperCase(),
+                            col -> col.getBiotypes() != null ? col.getBiotypes() : Collections.emptyList(),
+                            (a, b) -> a
+                    ));
+
+            List<WriteModel<KbObjectCollection>> writes = new ArrayList<>(meshRolesMap.size());
+            for (Map.Entry<String, List<String>> entry : meshRolesMap.entrySet()) {
+                String name = entry.getKey();
+                if (name == null || name.isBlank()) {
+                    continue;
+                }
+                List<String> meshRoles = entry.getValue() != null ? entry.getValue() : Collections.emptyList();
+                List<String> biotypes = biotypesByName.getOrDefault(name.trim().toUpperCase(), Collections.emptyList());
+                List<String> confirmedRoles = buildDefaultConfirmedRoles(meshRoles, biotypes);
+
+                writes.add(new UpdateOneModel<>(
+                        Filters.and(
+                                Filters.eq("pipelineId", pipelineId),
+                                Filters.eq("name", name)
+                        ),
+                        Updates.combine(
+                                Updates.set("meshRoles", meshRoles),
+                                Updates.set("confirmedRoles", confirmedRoles)
+                        ),
+                        new UpdateOptions().upsert(true)
+                ));
+            }
+            if (!writes.isEmpty()) {
+                mongoCollection().bulkWrite(writes, new BulkWriteOptions().ordered(false));
+            }
+            log.info("Bulk saved discovered meshRoles and initial confirmedRoles for {} objects in pipelineId=[{}]",
+                    writes.size(), LogSanitizer.sanitize(pipelineId));
+        } catch (Exception e) {
+            log.error("Error saving discovered roles for pipelineId=[{}]: {}",
+                    LogSanitizer.sanitize(pipelineId), LogSanitizer.sanitize(e.getMessage()), e);
+            throw new InternalServerError(e);
+        }
+    }
+
+    @Override
+    public void updateConfirmedRoles(String pipelineId, Map<String, List<String>> roles) {
         if (roles == null || roles.isEmpty()) {
             return;
         }
@@ -262,34 +312,65 @@ public class KbObjectRepositoryAdapter implements KbObjectRepository, PanacheMon
                                 Filters.eq("pipelineId", pipelineId),
                                 Filters.eq("name", name)
                         ),
-                        Updates.set("roles", roleList),
+                        Updates.set("confirmedRoles", roleList),
                         new UpdateOptions().upsert(true)
                 ));
             }
             mongoCollection().bulkWrite(writes, new BulkWriteOptions().ordered(false));
-            log.info("Bulk updated roles for {} objects in pipelineId=[{}]", roles.size(), LogSanitizer.sanitize(pipelineId));
+            log.info("Bulk updated confirmedRoles for {} objects in pipelineId=[{}]",
+                    roles.size(), LogSanitizer.sanitize(pipelineId));
         } catch (Exception e) {
-            log.error("Error updating roles for pipelineId=[{}]: {}",
+            log.error("Error updating confirmedRoles for pipelineId=[{}]: {}",
                     LogSanitizer.sanitize(pipelineId), LogSanitizer.sanitize(e.getMessage()), e);
             throw new InternalServerError(e);
         }
     }
 
     @Override
-    public void resetRoles(String pipelineId) {
+    public void resetConfirmedRoles(String pipelineId) {
         if (pipelineId == null || pipelineId.isBlank()) {
             return;
         }
         try {
-            mongoCollection().updateMany(
-                    Filters.eq("pipelineId", pipelineId),
-                    Updates.unset("roles")
-            );
-            log.info("Reset roles for all objects in pipelineId=[{}]", LogSanitizer.sanitize(pipelineId));
+            List<KbObjectCollection> objects = find("pipelineId", pipelineId).list();
+            if (objects.isEmpty()) {
+                return;
+            }
+            List<WriteModel<KbObjectCollection>> writes = new ArrayList<>(objects.size());
+            for (KbObjectCollection obj : objects) {
+                List<String> restored = buildDefaultConfirmedRoles(obj.getMeshRoles(), obj.getBiotypes());
+                writes.add(new UpdateOneModel<>(
+                        Filters.and(
+                                Filters.eq("pipelineId", pipelineId),
+                                Filters.eq("name", obj.getName())
+                        ),
+                        Updates.set("confirmedRoles", restored)
+                ));
+            }
+            mongoCollection().bulkWrite(writes, new BulkWriteOptions().ordered(false));
+            log.info("Reset confirmedRoles for {} objects in pipelineId=[{}]",
+                    writes.size(), LogSanitizer.sanitize(pipelineId));
         } catch (Exception e) {
-            log.error("Error resetting roles for pipelineId=[{}]: {}",
+            log.error("Error resetting confirmedRoles for pipelineId=[{}]: {}",
                     LogSanitizer.sanitize(pipelineId), LogSanitizer.sanitize(e.getMessage()), e);
             throw new InternalServerError(e);
         }
+    }
+
+    private static List<String> buildDefaultConfirmedRoles(List<String> meshRoles, List<String> biotypes) {
+        Set<String> combined = new LinkedHashSet<>();
+        if (meshRoles != null) {
+            meshRoles.stream()
+                    .filter(r -> r != null && !r.isBlank())
+                    .map(String::trim)
+                    .forEach(combined::add);
+        }
+        if (biotypes != null) {
+            biotypes.stream()
+                    .filter(b -> b != null && !b.isBlank())
+                    .map(b -> b.trim().toUpperCase())
+                    .forEach(combined::add);
+        }
+        return new ArrayList<>(combined);
     }
 }

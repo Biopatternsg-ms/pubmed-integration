@@ -16,6 +16,7 @@
 package com.biopatternsg.infrastructure.mapper;
 
 import com.biopatternsg.domain.model.KbObject;
+import com.biopatternsg.infrastructure.adapters.dtos.BiologicalObjectResponse;
 import com.biopatternsg.infrastructure.mongo.KbObjectCollection;
 
 import java.util.Collections;
@@ -37,7 +38,8 @@ public final class KbObjectMapper {
                 col.getName(),
                 col.getSynonyms() != null ? col.getSynonyms() : Collections.emptyList(),
                 col.getBiotypes() != null ? col.getBiotypes() : Collections.emptyList(),
-                col.getRoles() != null ? col.getRoles() : Collections.emptyList()
+                col.getMeshRoles() != null ? col.getMeshRoles() : Collections.emptyList(),
+                col.getConfirmedRoles() != null ? col.getConfirmedRoles() : Collections.emptyList()
         );
     }
 
@@ -48,5 +50,18 @@ public final class KbObjectMapper {
         return cols.stream()
                 .map(KbObjectMapper::collectionToModel)
                 .toList();
+    }
+
+    public static BiologicalObjectResponse modelToResponse(KbObject model) {
+        if (model == null) {
+            return null;
+        }
+        return new BiologicalObjectResponse(
+                model.name(),
+                model.synonyms() != null ? model.synonyms() : Collections.emptyList(),
+                model.biotypes() != null ? model.biotypes() : Collections.emptyList(),
+                model.meshRoles() != null ? model.meshRoles() : Collections.emptyList(),
+                model.confirmedRoles() != null ? model.confirmedRoles() : Collections.emptyList()
+        );
     }
 }
