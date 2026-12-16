@@ -22,13 +22,14 @@ public record KbObject(
         String name,
         List<String> synonyms,
         List<String> biotypes,
-        List<String> roles
+        List<String> meshRoles,
+        List<String> confirmedRoles
 ) {
     public KbObject(String name, List<String> synonyms, List<String> biotypes) {
-        this(name, synonyms, biotypes, Collections.emptyList());
+        this(name, synonyms, biotypes, Collections.emptyList(), Collections.emptyList());
     }
 
     public KbObject(String name, List<String> synonyms) {
-        this(name, synonyms, Collections.emptyList(), Collections.emptyList());
+        this(name, synonyms, Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
     }
 }

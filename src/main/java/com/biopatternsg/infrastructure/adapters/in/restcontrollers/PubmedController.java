@@ -30,10 +30,25 @@ import com.biopatternsg.domain.ports.in.UpdateKbObjectRoles;
 import com.biopatternsg.domain.ports.in.ResetKbObjectRoles;
 import com.biopatternsg.domain.ports.in.GetAlignedResults;
 import com.biopatternsg.domain.ports.in.GetPublicationsByPmids;
+import com.biopatternsg.domain.ports.in.SaveKbConfig;
+import com.biopatternsg.domain.ports.in.GetKbConfig;
+import com.biopatternsg.domain.ports.in.FindRoles;
+import com.biopatternsg.domain.ports.in.GetBiologicalObjects;
+import com.biopatternsg.domain.ports.in.UpdateBiologicalObjects;
+import com.biopatternsg.domain.ports.in.ResetBiologicalObjectsRoles;
 import com.biopatternsg.domain.model.ExpertObjectConfig;
+import com.biopatternsg.domain.model.FindRolesCommand;
+import com.biopatternsg.domain.model.KbConfigSaveResult;
+import com.biopatternsg.domain.model.SaveKbConfigCommand;
+import com.biopatternsg.domain.model.UpdateBiologicalObjectsCommand;
 import com.biopatternsg.infrastructure.adapters.dtos.BuildPairsRequest;
+import com.biopatternsg.infrastructure.adapters.dtos.FindRolesRequest;
 import com.biopatternsg.infrastructure.adapters.dtos.GenerateAlignedObjectsRequest;
+import com.biopatternsg.infrastructure.adapters.dtos.KbConfigRequest;
+import com.biopatternsg.infrastructure.adapters.dtos.UpdateBiologicalObjectsRequest;
 import com.biopatternsg.infrastructure.mapper.ExpertObjectConfigMapper;
+import com.biopatternsg.infrastructure.mapper.KbConfigMapper;
+import com.biopatternsg.infrastructure.mapper.KbObjectMapper;
 import com.biopatternsg.infrastructure.adapters.dtos.SearchPairsByPipelineRequest;
 import com.biopatternsg.infrastructure.adapters.dtos.SearchPubtatorByPipelineRequest;
 import com.biopatternsg.infrastructure.adapters.dtos.GetPublicationsByPmidsRequest;
@@ -47,6 +62,7 @@ import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
@@ -60,6 +76,7 @@ import com.biopatternsg.infrastructure.session.SessionUtils;
 
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
@@ -84,6 +101,12 @@ public class PubmedController {
     private final ResetKbObjectRoles resetKbObjectRoles;
     private final GetAlignedResults getAlignedResults;
     private final GetPublicationsByPmids getPublicationsByPmids;
+    private final SaveKbConfig saveKbConfig;
+    private final GetKbConfig getKbConfig;
+    private final FindRoles findRoles;
+    private final GetBiologicalObjects getBiologicalObjects;
+    private final UpdateBiologicalObjects updateBiologicalObjects;
+    private final ResetBiologicalObjectsRoles resetBiologicalObjectsRoles;
     private final Executor executor;
     private final SessionUtils sessionUtils;
 
@@ -299,6 +322,132 @@ public class PubmedController {
         log.info("Request to get publications for {} PMIDs", request.pmids() != null ? request.pmids().size() : 0);
         var publications = getPublicationsByPmids.execute(request.pmids());
         return Response.ok(publications).build();
+    }
+
+    @POST
+    @Path("/kb-config")
+    @ActivateRequestContext
+    public Response saveKbConfig(@Valid KbConfigRequest request) {
+        String userId = sessionUtils.getUserId();
+        if (userId == null || userId.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", "x-user-id header is required"))
+                    .build();
+        }
+        try {
+            KbConfigSaveResult result = saveKbConfig.execute(
+                    new SaveKbConfigCommand(request.pipelineId(), request.restrictionLevel(), userId));
+            Response.Status status = result.created() ? Response.Status.CREATED : Response.Status.OK;
+            return Response.status(status)
+                    .entity(KbConfigMapper.modelToResponse(result.config()))
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        }
+    }
+
+    @GET
+    @Path("/kb-config/{pipelineId}")
+    public Response getKbConfig(@PathParam("pipelineId") @NotBlank String pipelineId) {
+        try {
+            var config = getKbConfig.execute(pipelineId);
+            return Response.ok(KbConfigMapper.modelToResponse(config)).build();
+        } catch (NoSuchElementException e) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        }
+    }
+
+    @POST
+    @Path("/find-roles")
+    @ActivateRequestContext
+    public Response findRoles(@Valid FindRolesRequest request) {
+        String userId = sessionUtils.getUserId();
+        if (userId == null || userId.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", "x-user-id header is required"))
+                    .build();
+        }
+        FindRolesCommand command = new FindRolesCommand(request.pipelineId(), request.alignedObjects(), userId);
+        runAsyncTask("finding biological roles", () -> findRoles.execute(command));
+        return Response.accepted()
+                .entity(Map.of("message", "Find roles process initiated", "pipelineId", request.pipelineId()))
+                .build();
+    }
+
+    @GET
+    @Path("/biological-objects/{pipelineId}")
+    public Response getBiologicalObjects(@PathParam("pipelineId") @NotBlank String pipelineId) {
+        try {
+            var objects = getBiologicalObjects.execute(pipelineId).stream()
+                    .map(KbObjectMapper::modelToResponse)
+                    .toList();
+            return Response.ok(objects).build();
+        } catch (NoSuchElementException e) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        }
+    }
+
+    @PUT
+    @Path("/biological-objects/{pipelineId}")
+    @ActivateRequestContext
+    public Response updateBiologicalObjects(
+            @PathParam("pipelineId") @NotBlank String pipelineId,
+            @Valid UpdateBiologicalObjectsRequest request) {
+        String userId = sessionUtils.getUserId();
+        if (userId == null || userId.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", "x-user-id header is required"))
+                    .build();
+        }
+        UpdateBiologicalObjectsCommand command = new UpdateBiologicalObjectsCommand(
+                pipelineId, request.roles(), userId);
+        runAsyncTask("updating biological objects roles", () -> updateBiologicalObjects.execute(command));
+        return Response.accepted()
+                .entity(Map.of(
+                        "message", "Update biological objects roles process initiated",
+                        "pipelineId", pipelineId))
+                .build();
+    }
+
+    @POST
+    @Path("/biological-objects/{pipelineId}/reset")
+    @ActivateRequestContext
+    public Response resetBiologicalObjectsRoles(@PathParam("pipelineId") @NotBlank String pipelineId) {
+        String userId = sessionUtils.getUserId();
+        if (userId == null || userId.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", "x-user-id header is required"))
+                    .build();
+        }
+        try {
+            resetBiologicalObjectsRoles.execute(pipelineId);
+            return Response.ok(Map.of(
+                    "message", "Biological object roles reset successfully",
+                    "pipelineId", pipelineId))
+                    .build();
+        } catch (NoSuchElementException e) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        } catch (IllegalArgumentException e) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("message", e.getMessage()))
+                    .build();
+        }
     }
 
     private void runAsyncTask(String taskName, Runnable action) {
