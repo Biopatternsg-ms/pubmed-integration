@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public interface KbObjectRepository {
     /**
@@ -46,6 +47,8 @@ public interface KbObjectRepository {
     PaginatedResult<KbObject> findByPipelineId(String pipelineId, int page, int size);
 
     List<KbObject> findAllByPipelineId(String pipelineId);
+
+    List<KbObject> findByPipelineIdAndNames(String pipelineId, Set<String> names);
 
     Optional<KbObject> findByPipelineIdAndName(String pipelineId, String name);
 

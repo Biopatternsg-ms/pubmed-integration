@@ -227,6 +227,31 @@ public class KbObjectRepositoryAdapter implements KbObjectRepository, PanacheMon
     }
 
     @Override
+    public List<KbObject> findByPipelineIdAndNames(String pipelineId, Set<String> names) {
+        if (pipelineId == null || pipelineId.isBlank() || names == null || names.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> cleanNames = names.stream()
+                .filter(n -> n != null && !n.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (cleanNames.isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            return find("{'pipelineId': ?1, 'name': {'$in': ?2}}", pipelineId, cleanNames)
+                    .stream()
+                    .map(KbObjectMapper::collectionToModel)
+                    .toList();
+        } catch (Exception e) {
+            log.error("Error finding KB objects by names for pipelineId=[{}]: {}",
+                    LogSanitizer.sanitize(pipelineId), LogSanitizer.sanitize(e.getMessage()), e);
+            throw new InternalServerError(e);
+        }
+    }
+
+    @Override
     public Optional<KbObject> findByPipelineIdAndName(String pipelineId, String name) {
         try {
             if (name == null || name.isBlank()) {
