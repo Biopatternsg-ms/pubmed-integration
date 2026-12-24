@@ -23,5 +23,5 @@ import java.util.List;
 public interface BiologicalObjectsService {
     List<BiologicalObject> getBiologicalObjectsByLevel(String pipelineId, int level);
     List<BiologicalObject> getBiologicalObjectFatherBrothersAndSons(String pipelineId, String biologicalObjectId);
-    void upsertPubtatorObjects(List<PubtatorResult.KbObjectItem> objects);
+    int publishPubtatorObjects(List<PubtatorResult.KbObjectItem> objects);
 }

@@ -16,13 +16,10 @@
 package com.biopatternsg.infrastructure.internal_services.impl;
 
 import com.biopatternsg.domain.model.BiologicalObject;
-import com.biopatternsg.domain.model.PubtatorResult;
 import com.biopatternsg.infrastructure.adapters.dtos.FatherBrothersAndSonsRequest;
 import com.biopatternsg.infrastructure.adapters.dtos.NameAndSynonymRequest;
-import com.biopatternsg.infrastructure.adapters.dtos.PubtatorBiologicalObjectRequest;
 import com.biopatternsg.infrastructure.clients.internal.BiologicalObjectsHttpClient;
 import com.biopatternsg.infrastructure.internal_services.QueryBiologicalObjects;
-import com.biopatternsg.infrastructure.mapper.BiologicalObjectsMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
@@ -50,14 +47,5 @@ public class QueryBiologicalObjectsImpl implements QueryBiologicalObjects {
     @Override
     public List<BiologicalObject> expertObjectsByPipelineAndLevel(String pipelineId, int level) {
         return biologicalObjectsHttpClient.expertObjectsByPipelineAndLevel(new NameAndSynonymRequest(pipelineId, level));
-    }
-
-    @Override
-    public void upsertPubtatorObjects(List<PubtatorResult.KbObjectItem> objects) {
-        List<PubtatorBiologicalObjectRequest> requests = BiologicalObjectsMapper.kbObjectItemListToPubtatorRequests(objects);
-        if (requests.isEmpty()) {
-            return;
-        }
-        biologicalObjectsHttpClient.upsertPubtatorObjects(requests);
     }
 }

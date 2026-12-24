@@ -208,9 +208,9 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
 
     private void dispatchPubtatorBiologicalObjects(String pmid, List<PubtatorResult.KbObjectItem> objects) {
         try {
-            biologicalObjectsService.upsertPubtatorObjects(objects);
+            biologicalObjectsService.publishPubtatorObjects(objects);
         } catch (Exception e) {
-            log.error("Error dispatching PubTator biological objects for PMID=[{}]: {}",
+            log.error("Error publishing PubTator biological objects for PMID=[{}]: {}",
                     LogSanitizer.sanitize(pmid), LogSanitizer.sanitize(e.getMessage()), e);
         }
     }

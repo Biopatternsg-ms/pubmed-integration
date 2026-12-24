@@ -122,7 +122,7 @@ class GenerateKbForPipelineUseCaseTest {
 
         InOrder inOrder = inOrder(pubtatorResultRepository, biologicalObjectsService, kbObjectRepository);
         inOrder.verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(PMID, expectedKb);
-        inOrder.verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(expectedKb.objects());
+        inOrder.verify(biologicalObjectsService, times(1)).publishPubtatorObjects(expectedKb.objects());
         inOrder.verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, expectedKb.objects());
         verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID)));
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
@@ -253,15 +253,15 @@ class GenerateKbForPipelineUseCaseTest {
         List<PubtatorResult.KbObjectItem> kbObjects = List.of(
                 new PubtatorResult.KbObjectItem("IFNG", List.of("IFNG", "IFN-GAMMA"), List.of("PROTEIN"))
         );
-        doThrow(new RuntimeException("search-biological-objects unreachable\nforged"))
-                .when(biologicalObjectsService).upsertPubtatorObjects(kbObjects);
+        doThrow(new RuntimeException("RabbitMQ broker unreachable\nforged"))
+                .when(biologicalObjectsService).publishPubtatorObjects(kbObjects);
 
         // Act
         useCase.execute(PIPELINE_ID, USER_ID);
 
         // Assert
         verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(eq(PMID), any());
-        verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(kbObjects);
+        verify(biologicalObjectsService, times(1)).publishPubtatorObjects(kbObjects);
         verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, kbObjects);
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->

@@ -16,7 +16,6 @@
 package com.biopatternsg.infrastructure.adapters.out;
 
 import com.biopatternsg.domain.model.BiologicalObject;
-import com.biopatternsg.domain.model.PubtatorResult;
 import com.biopatternsg.domain.ports.out.external_repositories.BiologicalObjectsRepository;
 import com.biopatternsg.infrastructure.internal_services.QueryBiologicalObjects;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -43,10 +42,5 @@ public class BiologicalObjectsRepositoryAdapter implements BiologicalObjectsRepo
     @Override
     public List<BiologicalObject> expertObjectsByPipelineAndLevel(String pipelineId, int level) {
         return queryBiologicalObjects.expertObjectsByPipelineAndLevel(pipelineId, level);
-    }
-
-    @Override
-    public void upsertPubtatorObjects(List<PubtatorResult.KbObjectItem> objects) {
-        queryBiologicalObjects.upsertPubtatorObjects(objects);
     }
 }

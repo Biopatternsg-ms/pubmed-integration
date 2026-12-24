@@ -16,10 +16,15 @@
 package com.biopatternsg.infrastructure.adapters.dtos;
 
 import java.util.List;
+import java.util.Objects;
 
-public record PubtatorBiologicalObjectRequest(
+public record PubtatorObjectMessage(
         String name,
         List<String> biotypes,
         List<String> synonyms
 ) {
+    public PubtatorObjectMessage {
+        biotypes = biotypes == null ? List.of() : biotypes.stream().filter(Objects::nonNull).toList();
+        synonyms = synonyms == null ? List.of() : synonyms.stream().filter(Objects::nonNull).toList();
+    }
 }

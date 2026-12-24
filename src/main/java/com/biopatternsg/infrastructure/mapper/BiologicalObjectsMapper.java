@@ -17,7 +17,7 @@ package com.biopatternsg.infrastructure.mapper;
 
 import com.biopatternsg.domain.model.PubtatorResult;
 import com.biopatternsg.domain.util.BiologicalTermNormalizer;
-import com.biopatternsg.infrastructure.adapters.dtos.PubtatorBiologicalObjectRequest;
+import com.biopatternsg.infrastructure.adapters.dtos.PubtatorObjectMessage;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -27,26 +27,26 @@ import java.util.Set;
 
 /**
  * Stateless pure mapper converting domain {@link PubtatorResult.KbObjectItem} entries
- * into normalized {@link PubtatorBiologicalObjectRequest} payloads for {@code search-biological-objects}.
+ * into normalized {@link PubtatorObjectMessage} payloads for RabbitMQ publishing.
  */
 public final class BiologicalObjectsMapper {
 
     private BiologicalObjectsMapper() {
     }
 
-    public static List<PubtatorBiologicalObjectRequest> kbObjectItemListToPubtatorRequests(
+    public static List<PubtatorObjectMessage> kbObjectItemListToPubtatorMessages(
             List<PubtatorResult.KbObjectItem> items
     ) {
         if (items == null || items.isEmpty()) {
             return Collections.emptyList();
         }
         return items.stream()
-                .map(BiologicalObjectsMapper::kbObjectItemToPubtatorRequest)
+                .map(BiologicalObjectsMapper::kbObjectItemToPubtatorMessage)
                 .filter(Objects::nonNull)
                 .toList();
     }
 
-    public static PubtatorBiologicalObjectRequest kbObjectItemToPubtatorRequest(PubtatorResult.KbObjectItem item) {
+    public static PubtatorObjectMessage kbObjectItemToPubtatorMessage(PubtatorResult.KbObjectItem item) {
         if (item == null || item.name() == null || item.name().isBlank()) {
             return null;
         }
@@ -58,7 +58,7 @@ public final class BiologicalObjectsMapper {
 
         List<String> biotypes = buildNormalizedBiotypes(normalized.biotypePrefix(), item.biotypes());
         List<String> synonyms = buildNormalizedSynonyms(cleanName, normalized.biotypePrefix(), item.synonyms());
-        return new PubtatorBiologicalObjectRequest(cleanName, biotypes, synonyms);
+        return new PubtatorObjectMessage(cleanName, biotypes, synonyms);
     }
 
     private static List<String> buildNormalizedBiotypes(String biotypePrefix, List<String> rawBiotypes) {
