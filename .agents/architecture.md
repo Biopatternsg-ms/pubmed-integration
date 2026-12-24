@@ -221,7 +221,7 @@ Ubicación: `com.biopatternsg.application.usecase.*` (Catálogo e índice genera
 Configuradas en `src/main/resources/application.properties`:
 
 ### Servicios Internos del Ecosistema
-- **`search-biological-objects` (`biological-objects-api`):** Consulta objetos biológicos por nivel (`POST /biological-object/name-and-synonyms`), relaciones jerárquicas (`POST /biological-object/father-brothers-and-sons`) y objetos expertos (`POST /biological-object/get-expert-objects`). (`BiologicalObjectsHttpClient` -> `QueryBiologicalObjects` -> `BiologicalObjectsRepositoryAdapter`).
+- **`search-biological-objects` (`biological-objects-api`):** Consulta objetos biológicos por nivel (`POST /biological-object/name-and-synonyms`), relaciones jerárquicas (`POST /biological-object/father-brothers-and-sons`), objetos expertos (`POST /biological-object/get-expert-objects`) y despacha objetos biológicos extraídos de PubTator para upsert asíncrono (`POST /biological-object/pubtator`). (`BiologicalObjectsHttpClient` -> `QueryBiologicalObjects` -> `BiologicalObjectsRepositoryAdapter`).
 - **`config-and-control` (`config-and-control-api`):** Actualiza el estado y métricas de cada paso del pipeline (`PATCH /config-and-control/pipelines/update-step`, con header `x-user-id`) (`ConfigAndControlHttpClient` -> `QueryConfigAndControl` -> `ConfigAndControlRepositoryAdapter`) y solicita la reanudación de pipelines al arranque (`POST /config-and-control/pipelines/resume` desde `AppLifecycleBean`).
 - **`build-knowledge-base` (`build-knowledge-base-api`):** Genera eventos, sinónimos y biotipos de la KB a partir de documentos PubTator3 (`POST /generate-kb`) (`BuildKnowledgeBaseHttpClient` -> `BuildKnowledgeBaseAdapter`).
 

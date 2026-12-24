@@ -17,6 +17,7 @@ package com.biopatternsg.application.services.impl;
 
 import com.biopatternsg.application.services.BiologicalObjectsService;
 import com.biopatternsg.domain.model.BiologicalObject;
+import com.biopatternsg.domain.model.PubtatorResult;
 import com.biopatternsg.domain.ports.out.external_repositories.BiologicalObjectsRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import lombok.RequiredArgsConstructor;
@@ -37,5 +38,13 @@ public class BiologicalObjectsServiceImpl implements BiologicalObjectsService {
     @Override
     public List<BiologicalObject> getBiologicalObjectFatherBrothersAndSons(String pipelineId, String biologicalObjectId) {
         return biologicalObjectsRepository.biologicalObjectFatherBrothersAndSons(pipelineId, biologicalObjectId);
+    }
+
+    @Override
+    public void upsertPubtatorObjects(List<PubtatorResult.KbObjectItem> objects) {
+        if (objects == null || objects.isEmpty()) {
+            return;
+        }
+        biologicalObjectsRepository.upsertPubtatorObjects(objects);
     }
 }

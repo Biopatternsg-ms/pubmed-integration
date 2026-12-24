@@ -18,8 +18,11 @@ package com.biopatternsg.infrastructure.clients.internal;
 import com.biopatternsg.domain.model.BiologicalObject;
 import com.biopatternsg.infrastructure.adapters.dtos.FatherBrothersAndSonsRequest;
 import com.biopatternsg.infrastructure.adapters.dtos.NameAndSynonymRequest;
+import com.biopatternsg.infrastructure.adapters.dtos.PubtatorBiologicalObjectRequest;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import java.util.List;
@@ -38,5 +41,10 @@ public interface BiologicalObjectsHttpClient {
     @POST
     @Path("biological-object/get-expert-objects")
     List<BiologicalObject> expertObjectsByPipelineAndLevel(NameAndSynonymRequest nameAndSynonymRequest);
+
+    @POST
+    @Path("biological-object/pubtator")
+    @Consumes(MediaType.APPLICATION_JSON)
+    void upsertPubtatorObjects(List<PubtatorBiologicalObjectRequest> requests);
 
 }

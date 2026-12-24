@@ -16,6 +16,7 @@
 package com.biopatternsg.infrastructure.internal_services;
 
 import com.biopatternsg.domain.model.BiologicalObject;
+import com.biopatternsg.domain.model.PubtatorResult;
 
 import java.util.List;
 
@@ -23,4 +24,5 @@ public interface QueryBiologicalObjects {
     List<BiologicalObject> biologicalObjectsByPipelineAndLevel(String pipelineId, int level);
     List<BiologicalObject> biologicalObjectFatherBrothersAndSons(String pipelineId, String biologicalObjectId);
     List<BiologicalObject> expertObjectsByPipelineAndLevel(String pipelineId, int level);
+    void upsertPubtatorObjects(List<PubtatorResult.KbObjectItem> objects);
 }

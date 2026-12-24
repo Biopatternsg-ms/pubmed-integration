@@ -15,6 +15,7 @@
  */
 package com.biopatternsg.application.usecase;
 
+import com.biopatternsg.application.services.BiologicalObjectsService;
 import com.biopatternsg.domain.model.KbEvent;
 import com.biopatternsg.domain.model.PipelineStepUpdate;
 import com.biopatternsg.domain.model.PubtatorResult;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -56,6 +58,7 @@ class GenerateKbForPipelineUseCaseTest {
     @Mock private ConfigAndControlRepository configAndControlRepository;
     @Mock private KbObjectRepository kbObjectRepository;
     @Mock private PubmedResultRepository pubmedResultRepository;
+    @Mock private BiologicalObjectsService biologicalObjectsService;
 
     private GenerateKbForPipelineUseCase useCase;
 
@@ -68,7 +71,8 @@ class GenerateKbForPipelineUseCaseTest {
                 kbEventRepository,
                 configAndControlRepository,
                 kbObjectRepository,
-                pubmedResultRepository
+                pubmedResultRepository,
+                biologicalObjectsService
         );
     }
 
@@ -118,7 +122,9 @@ class GenerateKbForPipelineUseCaseTest {
 
         verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(PMID, expectedKb);
         verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID)));
-        verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, expectedKb.objects());
+        InOrder inOrder = inOrder(kbObjectRepository, biologicalObjectsService);
+        inOrder.verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, expectedKb.objects());
+        inOrder.verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(expectedKb.objects());
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
                 update.pipelineId().equals(PIPELINE_ID)
@@ -163,7 +169,9 @@ class GenerateKbForPipelineUseCaseTest {
         verify(pubtatorResultRepository, never()).updateKnowledgeBase(anyString(), any());
         verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID)));
         verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "TLR2", "positive_correlation", "IFNG", List.of(PMID)));
-        verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, cachedKb.objects());
+        InOrder inOrder = inOrder(kbObjectRepository, biologicalObjectsService);
+        inOrder.verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, cachedKb.objects());
+        inOrder.verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(cachedKb.objects());
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
                 update.pipelineId().equals(PIPELINE_ID)
@@ -183,9 +191,75 @@ class GenerateKbForPipelineUseCaseTest {
         useCase.execute(PIPELINE_ID, USER_ID);
 
         // Assert
-        verifyNoInteractions(pubtatorResultRepository, buildKnowledgeBaseRepoWeb, kbObjectRepository, pubmedResultRepository);
+        verifyNoInteractions(pubtatorResultRepository, buildKnowledgeBaseRepoWeb, kbObjectRepository, biologicalObjectsService, pubmedResultRepository);
         verify(configAndControlRepository, times(1)).updateStep(
                 PipelineStepUpdate.of(PIPELINE_ID, PipelineSteps.BUILD_KNOWLEDGE_BASE, Status.COMPLETED, USER_ID));
+    }
+
+    @Test
+    @DisplayName("When knowledgeBase objects list is empty, should skip saving and dispatching biological objects")
+    void execute_withEmptyKnowledgeBaseObjects_shouldSkipBiologicalObjectsDispatch() {
+        // Arrange
+        when(pubtatorPmidReaderRepository.findPubmedIdsByPipelineId(PIPELINE_ID))
+                .thenReturn(List.of(PMID));
+
+        PubtatorResult.KnowledgeBase cachedKb = new PubtatorResult.KnowledgeBase(
+                List.of(new PubtatorResult.KbEventItem("IFNG", "positive_correlation", "TLR2")),
+                Collections.emptyList()
+        );
+        PubtatorResult mockPubtatorResult = new PubtatorResult(
+                PMID, "Title", "Text", Collections.emptyList(), Collections.emptyList(), cachedKb
+        );
+        when(pubtatorResultRepository.findByPmid(PMID)).thenReturn(mockPubtatorResult);
+
+        // Act
+        useCase.execute(PIPELINE_ID, USER_ID);
+
+        // Assert
+        verifyNoInteractions(kbObjectRepository, biologicalObjectsService);
+        verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
+        verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
+                update.pipelineId().equals(PIPELINE_ID)
+                        && update.step() == PipelineSteps.BUILD_KNOWLEDGE_BASE
+                        && update.status() == Status.COMPLETED));
+    }
+
+    @Test
+    @DisplayName("When biologicalObjectsService throws an exception, should isolate failure and still complete KB generation")
+    void execute_whenBiologicalObjectsDispatchFails_shouldIsolateFailureAndCompletePipeline() {
+        // Arrange
+        when(pubtatorPmidReaderRepository.findPubmedIdsByPipelineId(PIPELINE_ID))
+                .thenReturn(List.of(PMID));
+
+        List<PubtatorResult.KbObjectItem> kbObjects = List.of(
+                new PubtatorResult.KbObjectItem("IFNG", List.of("IFNG", "IFN-GAMMA"), List.of("PROTEIN"))
+        );
+        PubtatorResult.KnowledgeBase cachedKb = new PubtatorResult.KnowledgeBase(
+                List.of(new PubtatorResult.KbEventItem("IFNG", "positive_correlation", "TLR2")),
+                kbObjects
+        );
+        PubtatorResult mockPubtatorResult = new PubtatorResult(
+                PMID, "Title", "Text", Collections.emptyList(), Collections.emptyList(), cachedKb
+        );
+        when(pubtatorResultRepository.findByPmid(PMID)).thenReturn(mockPubtatorResult);
+        doThrow(new RuntimeException("search-biological-objects unreachable\nforged"))
+                .when(biologicalObjectsService).upsertPubtatorObjects(kbObjects);
+
+        // Act
+        useCase.execute(PIPELINE_ID, USER_ID);
+
+        // Assert
+        verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, kbObjects);
+        verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(kbObjects);
+        verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
+        verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
+                update.pipelineId().equals(PIPELINE_ID)
+                        && update.step() == PipelineSteps.BUILD_KNOWLEDGE_BASE
+                        && update.status() == Status.COMPLETED
+                        && update.userId().equals(USER_ID)
+                        && "1".equals(update.metrics().get("kbEventsGenerated"))
+                        && "1".equals(update.metrics().get("pmidsProcessed"))
+                        && "0".equals(update.metrics().get("pmidsWithErrors"))));
     }
 
     @Test
