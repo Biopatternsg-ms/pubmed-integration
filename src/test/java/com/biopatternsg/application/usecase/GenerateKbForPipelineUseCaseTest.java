@@ -120,11 +120,11 @@ class GenerateKbForPipelineUseCaseTest {
                 List.of(new PubtatorResult.KbObjectItem("IFNG", List.of("IFNG", "IFN-GAMMA"), List.of("PROTEIN")))
         );
 
-        verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(PMID, expectedKb);
-        verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID)));
-        InOrder inOrder = inOrder(kbObjectRepository, biologicalObjectsService);
-        inOrder.verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, expectedKb.objects());
+        InOrder inOrder = inOrder(pubtatorResultRepository, biologicalObjectsService, kbObjectRepository);
+        inOrder.verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(PMID, expectedKb);
         inOrder.verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(expectedKb.objects());
+        inOrder.verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, expectedKb.objects());
+        verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID)));
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
                 update.pipelineId().equals(PIPELINE_ID)
@@ -134,7 +134,7 @@ class GenerateKbForPipelineUseCaseTest {
     }
 
     @Test
-    @DisplayName("When knowledgeBase already exists in pubtator_results, should skip build-knowledge-base call and persist cached data into kb_events and kb_objects")
+    @DisplayName("When knowledgeBase with objects already exists in pubtator_results, should skip build-knowledge-base and biologicalObjects calls and persist cached data into kb_events and kb_objects")
     void execute_withCachedKnowledgeBase_shouldSkipExternalCallAndUseCachedData() {
         // Arrange
         when(pubtatorPmidReaderRepository.findPubmedIdsByPipelineId(PIPELINE_ID))
@@ -165,13 +165,11 @@ class GenerateKbForPipelineUseCaseTest {
         useCase.execute(PIPELINE_ID, USER_ID);
 
         // Assert
-        verifyNoInteractions(buildKnowledgeBaseRepoWeb);
+        verifyNoInteractions(buildKnowledgeBaseRepoWeb, biologicalObjectsService);
         verify(pubtatorResultRepository, never()).updateKnowledgeBase(anyString(), any());
         verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID)));
         verify(kbEventRepository, times(1)).upsert(new KbEvent(PIPELINE_ID, "TLR2", "positive_correlation", "IFNG", List.of(PMID)));
-        InOrder inOrder = inOrder(kbObjectRepository, biologicalObjectsService);
-        inOrder.verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, cachedKb.objects());
-        inOrder.verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(cachedKb.objects());
+        verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, cachedKb.objects());
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
                 update.pipelineId().equals(PIPELINE_ID)
@@ -197,25 +195,33 @@ class GenerateKbForPipelineUseCaseTest {
     }
 
     @Test
-    @DisplayName("When knowledgeBase objects list is empty, should skip saving and dispatching biological objects")
-    void execute_withEmptyKnowledgeBaseObjects_shouldSkipBiologicalObjectsDispatch() {
+    @DisplayName("When cached knowledgeBase has empty objects, should call build-knowledge-base and skip biological objects dispatch if resolved objects are still empty")
+    void execute_withEmptyKnowledgeBaseObjects_shouldRecomputeAndSkipDispatchWhenStillEmpty() {
         // Arrange
         when(pubtatorPmidReaderRepository.findPubmedIdsByPipelineId(PIPELINE_ID))
                 .thenReturn(List.of(PMID));
 
-        PubtatorResult.KnowledgeBase cachedKb = new PubtatorResult.KnowledgeBase(
+        PubtatorResult.KnowledgeBase emptyObjectsKb = new PubtatorResult.KnowledgeBase(
                 List.of(new PubtatorResult.KbEventItem("IFNG", "positive_correlation", "TLR2")),
                 Collections.emptyList()
         );
         PubtatorResult mockPubtatorResult = new PubtatorResult(
-                PMID, "Title", "Text", Collections.emptyList(), Collections.emptyList(), cachedKb
+                PMID, "Title", "Text", Collections.emptyList(), Collections.emptyList(), emptyObjectsKb
         );
         when(pubtatorResultRepository.findByPmid(PMID)).thenReturn(mockPubtatorResult);
+        when(buildKnowledgeBaseRepoWeb.generateKnowledgeBase(PIPELINE_ID, mockPubtatorResult))
+                .thenReturn(new GenerateKbResult(
+                        List.of(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID))),
+                        Collections.emptyMap(),
+                        Collections.emptyMap()
+                ));
 
         // Act
         useCase.execute(PIPELINE_ID, USER_ID);
 
         // Assert
+        verify(buildKnowledgeBaseRepoWeb, times(1)).generateKnowledgeBase(PIPELINE_ID, mockPubtatorResult);
+        verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(eq(PMID), any());
         verifyNoInteractions(kbObjectRepository, biologicalObjectsService);
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
@@ -225,23 +231,28 @@ class GenerateKbForPipelineUseCaseTest {
     }
 
     @Test
-    @DisplayName("When biologicalObjectsService throws an exception, should isolate failure and still complete KB generation")
+    @DisplayName("When biologicalObjectsService throws an exception on cache miss, should isolate failure and still complete KB generation")
     void execute_whenBiologicalObjectsDispatchFails_shouldIsolateFailureAndCompletePipeline() {
         // Arrange
         when(pubtatorPmidReaderRepository.findPubmedIdsByPipelineId(PIPELINE_ID))
                 .thenReturn(List.of(PMID));
 
+        PubtatorResult mockPubtatorResult = new PubtatorResult(
+                PMID, "Title", "Text", Collections.emptyList(), Collections.emptyList()
+        );
+        when(pubtatorResultRepository.findByPmid(PMID)).thenReturn(mockPubtatorResult);
+
+        GenerateKbResult mockKbResult = new GenerateKbResult(
+                List.of(new KbEvent(PIPELINE_ID, "IFNG", "positive_correlation", "TLR2", List.of(PMID))),
+                Map.of("IFNG", List.of("IFNG", "IFN-GAMMA")),
+                Map.of("IFNG", "protein")
+        );
+        when(buildKnowledgeBaseRepoWeb.generateKnowledgeBase(PIPELINE_ID, mockPubtatorResult))
+                .thenReturn(mockKbResult);
+
         List<PubtatorResult.KbObjectItem> kbObjects = List.of(
                 new PubtatorResult.KbObjectItem("IFNG", List.of("IFNG", "IFN-GAMMA"), List.of("PROTEIN"))
         );
-        PubtatorResult.KnowledgeBase cachedKb = new PubtatorResult.KnowledgeBase(
-                List.of(new PubtatorResult.KbEventItem("IFNG", "positive_correlation", "TLR2")),
-                kbObjects
-        );
-        PubtatorResult mockPubtatorResult = new PubtatorResult(
-                PMID, "Title", "Text", Collections.emptyList(), Collections.emptyList(), cachedKb
-        );
-        when(pubtatorResultRepository.findByPmid(PMID)).thenReturn(mockPubtatorResult);
         doThrow(new RuntimeException("search-biological-objects unreachable\nforged"))
                 .when(biologicalObjectsService).upsertPubtatorObjects(kbObjects);
 
@@ -249,8 +260,9 @@ class GenerateKbForPipelineUseCaseTest {
         useCase.execute(PIPELINE_ID, USER_ID);
 
         // Assert
-        verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, kbObjects);
+        verify(pubtatorResultRepository, times(1)).updateKnowledgeBase(eq(PMID), any());
         verify(biologicalObjectsService, times(1)).upsertPubtatorObjects(kbObjects);
+        verify(kbObjectRepository, times(1)).saveKbObjectItems(PIPELINE_ID, kbObjects);
         verify(pubmedResultRepository, times(1)).deleteByPipelineId(PIPELINE_ID);
         verify(configAndControlRepository, times(1)).updateStep(argThat(update ->
                 update.pipelineId().equals(PIPELINE_ID)

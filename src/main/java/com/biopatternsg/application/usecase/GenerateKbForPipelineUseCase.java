@@ -144,7 +144,6 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
 
             if (knowledgeBase.objects() != null && !knowledgeBase.objects().isEmpty()) {
                 kbObjectRepository.saveKbObjectItems(pipelineId, knowledgeBase.objects());
-                dispatchPubtatorBiologicalObjects(pmid, knowledgeBase.objects());
             }
 
             successCount.incrementAndGet();
@@ -179,6 +178,9 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
         );
 
         pubtatorResultRepository.updateKnowledgeBase(pmid, knowledgeBase);
+        if (knowledgeBase.objects() != null && !knowledgeBase.objects().isEmpty()) {
+            dispatchPubtatorBiologicalObjects(pmid, knowledgeBase.objects());
+        }
         return knowledgeBase;
     }
 

@@ -61,16 +61,37 @@ class PubtatorResultTest {
     }
 
     @Test
-    @DisplayName("5. hasKnowledgeBase should return true when knowledgeBase is present")
-    void hasKnowledgeBase_shouldReturnTrue_whenPresent() {
+    @DisplayName("5. hasKnowledgeBase should return false when knowledgeBase objects list is empty")
+    void hasKnowledgeBase_shouldReturnFalse_whenObjectsEmpty() {
         var kb = new PubtatorResult.KnowledgeBase(Collections.emptyList(), Collections.emptyList());
+        var result = new PubtatorResult("pmid", "title", "text", Collections.emptyList(), Collections.emptyList(), kb);
+
+        assertThat(result.hasKnowledgeBase()).isFalse();
+    }
+
+    @Test
+    @DisplayName("6. hasKnowledgeBase should return false when knowledgeBase objects list is null")
+    void hasKnowledgeBase_shouldReturnFalse_whenObjectsNull() {
+        var kb = new PubtatorResult.KnowledgeBase(Collections.emptyList(), null);
+        var result = new PubtatorResult("pmid", "title", "text", Collections.emptyList(), Collections.emptyList(), kb);
+
+        assertThat(result.hasKnowledgeBase()).isFalse();
+    }
+
+    @Test
+    @DisplayName("7. hasKnowledgeBase should return true when knowledgeBase has at least one object")
+    void hasKnowledgeBase_shouldReturnTrue_whenObjectsPresent() {
+        var kb = new PubtatorResult.KnowledgeBase(
+                Collections.emptyList(),
+                List.of(new PubtatorResult.KbObjectItem("IFNG", List.of("IFNG"), List.of("PROTEIN")))
+        );
         var result = new PubtatorResult("pmid", "title", "text", Collections.emptyList(), Collections.emptyList(), kb);
 
         assertThat(result.hasKnowledgeBase()).isTrue();
     }
 
     @Test
-    @DisplayName("6. KnowledgeBase.from should map events and normalize biotypes to uppercase")
+    @DisplayName("8. KnowledgeBase.from should map events and normalize biotypes to uppercase")
     void knowledgeBaseFrom_shouldMapEventsAndNormalizeBiotypesToUppercase() {
         var kbEvents = List.of(
                 new KbEvent("pipe-1", "IFNG", "positive_correlation", "TLR2", List.of("12345")),
