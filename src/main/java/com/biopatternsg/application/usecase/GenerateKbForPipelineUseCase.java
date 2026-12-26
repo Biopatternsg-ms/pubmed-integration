@@ -15,6 +15,7 @@
  */
 package com.biopatternsg.application.usecase;
 
+import com.biopatternsg.application.services.BiologicalObjectsService;
 import com.biopatternsg.domain.model.KbEvent;
 import com.biopatternsg.domain.model.PipelineStepUpdate;
 import com.biopatternsg.domain.model.PubtatorResult;
@@ -48,6 +49,7 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
     private final ConfigAndControlRepository configAndControlRepository;
     private final KbObjectRepository kbObjectRepository;
     private final PubmedResultRepository pubmedResultRepository;
+    private final BiologicalObjectsService biologicalObjectsService;
 
     @Inject
     public GenerateKbForPipelineUseCase(
@@ -57,7 +59,8 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
             KbEventRepository kbEventRepository,
             ConfigAndControlRepository configAndControlRepository,
             KbObjectRepository kbObjectRepository,
-            PubmedResultRepository pubmedResultRepository
+            PubmedResultRepository pubmedResultRepository,
+            BiologicalObjectsService biologicalObjectsService
     ) {
         this.pubtatorPmidReaderRepository = pubtatorPmidReaderRepository;
         this.pubtatorResultRepository = pubtatorResultRepository;
@@ -66,6 +69,7 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
         this.configAndControlRepository = configAndControlRepository;
         this.kbObjectRepository = kbObjectRepository;
         this.pubmedResultRepository = pubmedResultRepository;
+        this.biologicalObjectsService = biologicalObjectsService;
     }
 
     @Override
@@ -174,6 +178,9 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
         );
 
         pubtatorResultRepository.updateKnowledgeBase(pmid, knowledgeBase);
+        if (knowledgeBase.objects() != null && !knowledgeBase.objects().isEmpty()) {
+            dispatchPubtatorBiologicalObjects(pmid, knowledgeBase.objects());
+        }
         return knowledgeBase;
     }
 
@@ -196,6 +203,15 @@ public class GenerateKbForPipelineUseCase implements GenerateKbForPipeline {
                         LogSanitizer.sanitize(kbEvent.second()),
                         LogSanitizer.sanitize(e.getMessage()), e);
             }
+        }
+    }
+
+    private void dispatchPubtatorBiologicalObjects(String pmid, List<PubtatorResult.KbObjectItem> objects) {
+        try {
+            biologicalObjectsService.publishPubtatorObjects(objects);
+        } catch (Exception e) {
+            log.error("Error publishing PubTator biological objects for PMID=[{}]: {}",
+                    LogSanitizer.sanitize(pmid), LogSanitizer.sanitize(e.getMessage()), e);
         }
     }
 }

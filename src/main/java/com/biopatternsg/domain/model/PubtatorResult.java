@@ -45,7 +45,9 @@ public record PubtatorResult(
     }
 
     public boolean hasKnowledgeBase() {
-        return knowledgeBase != null;
+        return knowledgeBase != null
+                && knowledgeBase.objects() != null
+                && !knowledgeBase.objects().isEmpty();
     }
 
     public record PubtatorObject(
